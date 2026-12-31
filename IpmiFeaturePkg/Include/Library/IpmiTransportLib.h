@@ -62,7 +62,7 @@ Arguments:
 
   IpmiInstance  - The pointer of IPMI_BMC_INSTANCE_DATA
   Data          - The buffer pointer
-  DataSize      - The buffer size
+  DataSize      - The buffer capacity on input; bytes received on success
 
 Returns:
 

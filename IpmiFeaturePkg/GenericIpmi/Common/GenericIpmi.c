@@ -129,7 +129,7 @@ IpmiSendCommandInternal (
   IN      UINT8           *CommandData,
   IN      UINT8           CommandDataSize,
   IN OUT  UINT8           *ResponseData OPTIONAL,
-  IN OUT  UINT8           *ResponseDataSize OPTIONAL
+  IN OUT  UINT32          *ResponseDataSize OPTIONAL
   )
 {
   IPMI_BMC_INSTANCE_DATA  *IpmiInstance;
@@ -138,7 +138,7 @@ IpmiSendCommandInternal (
   IPMI_COMMAND            *IpmiCommand;
   IPMI_RESPONSE           *IpmiResponse;
   UINT8                   RetryCnt;
-  UINT8                   RequiredResponseSize;
+  UINT32                  RequiredResponseSize;
 
   if ((CommandDataSize > 0) && (CommandData == NULL)) {
     return EFI_INVALID_PARAMETER;
@@ -222,11 +222,10 @@ IpmiSendCommandInternal (
     }
 
     //
-    // If we got this far without any error codes, but the DataSize less than IPMI_RESPONSE_HEADER_SIZE, then the
-    // command response failed, so do not continue.
+    // Validate the reported length before reading or logging the response.
     //
-    if (DataSize < IPMI_RESPONSE_HEADER_SIZE) {
-      DEBUG ((DEBUG_ERROR, "[IPMI] Generic - DataSize too small! (%d)\n", DataSize));
+    if ((DataSize < IPMI_RESPONSE_HEADER_SIZE) || (DataSize > MAX_TEMP_DATA - 1)) {
+      DEBUG ((DEBUG_ERROR, "[IPMI] Generic - Invalid response size! (%d)\n", DataSize));
       return EFI_DEVICE_ERROR;
     }
 

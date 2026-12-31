@@ -143,6 +143,38 @@ TestIpmiCommand (
 }
 
 /**
+  Tests that the command uses and replaces the full response capacity.
+**/
+UNIT_TEST_STATUS
+EFIAPI
+TestIpmiLargeResponseBuffer (
+  IN UNIT_TEST_CONTEXT  Context
+  )
+{
+  EFI_STATUS  Status;
+  UINT8       Response[256];
+  UINT32      DataSize;
+
+  DataSize = sizeof (Response);
+  Status   = mIpmiInstance.IpmiTransport.IpmiSubmitCommand (
+                                           &mIpmiInstance.IpmiTransport,
+                                           IPMI_NETFN_APP,
+                                           0,
+                                           IPMI_APP_GET_DEVICE_ID,
+                                           NULL,
+                                           0,
+                                           Response,
+                                           &DataSize
+                                           );
+
+  UT_ASSERT_STATUS_EQUAL (Status, EFI_SUCCESS);
+  UT_ASSERT_EQUAL (DataSize, sizeof (IPMI_GET_DEVICE_ID_RESPONSE));
+  UT_ASSERT_EQUAL (Response[0], IPMI_COMP_CODE_NORMAL);
+
+  return UNIT_TEST_PASSED;
+}
+
+/**
   Tests send a the IPMI command with too small of a response buffer.
 
   @param[in]  Context             UNUSED
@@ -272,6 +304,7 @@ GenericIpmiTestMain (
   AddTestCase (IpmiTests, "Tests initializing IPMI stack", "TestIpmiInit", TestIpmiInit, NULL, NULL, NULL);
   AddTestCase (IpmiTests, "Tests getting the BMC status", "TestIpmiGetBmcStatus", TestIpmiGetBmcStatus, NULL, NULL, NULL);
   AddTestCase (IpmiTests, "Tests sending and IPMI command", "TestIpmiCommand", TestIpmiCommand, NULL, NULL, NULL);
+  AddTestCase (IpmiTests, "Tests full response capacity and returned size", "TestIpmiLargeResponseBuffer", TestIpmiLargeResponseBuffer, NULL, NULL, NULL);
   AddTestCase (IpmiTests, "Tests sending a command with a undersized response buffer", "TestIpmiBufferTooSmall", TestIpmiBufferTooSmall, NULL, NULL, NULL);
 
   Status = RunAllTestSuites (Framework);

@@ -111,8 +111,9 @@ IpmiInitializeBmc (
   @param[in]      Command           IPMI command to send.
   @param[in]      CommandData       Pointer to command data buffer, if needed.
   @param[in]      CommandDataSize   Size of command data buffer.
-  @param[in,out]  ResponseData      Pointer to response data buffer. Optional depending on command being sent.
-  @param[in,out]  ResponseDataSize  Pointer to response data buffer size. Optional depending on command being sent.
+  @param[out]     ResponseData      Optional buffer for the completion code followed by the response payload.
+  @param[in,out]  ResponseDataSize  On input, the buffer capacity. On success or EFI_BUFFER_TOO_SMALL,
+                                    the size of the completion code and payload. Omit if ResponseData is omitted.
 
   @retval   EFI_INVALID_PARAMETER   One of the input values is bad.
   @retval   EFI_DEVICE_ERROR        IPMI command failed.
@@ -129,7 +130,7 @@ IpmiSendCommandInternal (
   IN      UINT8           *CommandData,
   IN      UINT8           CommandDataSize,
   IN OUT  UINT8           *ResponseData OPTIONAL,
-  IN OUT  UINT8           *ResponseDataSize OPTIONAL
+  IN OUT  UINT32          *ResponseDataSize OPTIONAL
   );
 
 /**

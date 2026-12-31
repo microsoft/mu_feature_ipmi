@@ -111,7 +111,7 @@ Exit:
 
   @param[in]  IpmiTimeoutPeriod     The timeout of the IPMI receive.
   @param[out] Response              The IMPI response received.
-  @param[out] DataSize              The size of the data in the IPMI response.
+  @param[in,out] DataSize           The buffer capacity on input; bytes received on success.
 
   @retval   EFI_SUCCESS             The message was successfully sent.
   @retval   EFI_DEVICE_ERROR        Received an unexpected message from BMC.
@@ -151,7 +151,13 @@ ReceiveBmcDataFromPort (
     ReadSize = SSIF_MAX_READ_BUFFER_SIZE;
     Status   = BmcSmbusBlockRead (SMBusCmd, &BlockBuffer[0], &ReadSize);
     if (EFI_ERROR (Status)) {
-      DEBUG ((DEBUG_ERROR, "[SSIF] Failed to read SMBus block. Cmd: 0x%x Offset: 0x%x (%r)\n", SMBusCmd, BlockDataOffset, Status));
+      DEBUG ((DEBUG_ERROR, "[SSIF] Failed to read SMBus block. Cmd: 0x%x Offset: 0x%x (%r)\n", SMBusCmd, DataOffset, Status));
+      goto Exit;
+    }
+
+    if ((ReadSize == 0) || (ReadSize > SSIF_MAX_READ_SIZE)) {
+      DEBUG ((DEBUG_ERROR, "[SSIF] Invalid SMBus block size: %u\n", ReadSize));
+      Status = EFI_DEVICE_ERROR;
       goto Exit;
     }
 
@@ -162,7 +168,7 @@ ReceiveBmcDataFromPort (
       // beginning of a multi-part message.
       //
 
-      if ((BlockBuffer[0] == 0) && (BlockBuffer[1] == 1)) {
+      if ((ReadSize >= 2) && (BlockBuffer[0] == 0) && (BlockBuffer[1] == 1)) {
         DEBUG ((DEBUG_VERBOSE, "[SSIF]     Multi-read detected.\n"));
         //
         // Trim off the indicator and copy the data over. Set the multi-command

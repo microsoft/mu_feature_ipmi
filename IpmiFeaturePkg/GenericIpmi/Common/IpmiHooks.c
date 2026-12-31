@@ -60,7 +60,7 @@ Returns:
            CommandData,
            (UINT8)CommandDataSize,
            ResponseData,
-           (UINT8 *)ResponseDataSize
+           ResponseDataSize
            );
 } // IpmiSendCommand()
 
