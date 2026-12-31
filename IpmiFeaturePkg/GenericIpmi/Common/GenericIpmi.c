@@ -110,8 +110,9 @@ IpmiPrintCommand (
   @param[in]      Command           IPMI command to send.
   @param[in]      CommandData       Pointer to command data buffer, if needed.
   @param[in]      CommandDataSize   Size of command data buffer.
-  @param[in,out]  ResponseData      Pointer to response data buffer. Optional depending on command being sent.
-  @param[in,out]  ResponseDataSize  Pointer to response data buffer size. Optional depending on command being sent.
+  @param[out]     ResponseData      Optional buffer for the completion code followed by the response payload.
+  @param[in,out]  ResponseDataSize  On input, the buffer capacity. On success or EFI_BUFFER_TOO_SMALL,
+                                    the size of the completion code and payload. Omit if ResponseData is omitted.
 
   @retval   EFI_INVALID_PARAMETER   One of the input values is bad.
   @retval   EFI_DEVICE_ERROR        IPMI command failed.
@@ -137,7 +138,7 @@ IpmiSendCommandInternal (
   IPMI_COMMAND            *IpmiCommand;
   IPMI_RESPONSE           *IpmiResponse;
   UINT8                   RetryCnt;
-  UINT8                   Index;
+  UINT8                   RequiredResponseSize;
 
   if ((CommandDataSize > 0) && (CommandData == NULL)) {
     return EFI_INVALID_PARAMETER;
@@ -276,17 +277,10 @@ IpmiSendCommandInternal (
     }
 
     //
-    // If we got this far without any error codes, but the DataSize is 0 then the
-    // command response failed, so do not continue.
+    // The caller's buffer must fit the completion code as well as the payload.
     //
-    if (DataSize < IPMI_RESPONSE_HEADER_SIZE) {
-      return EFI_DEVICE_ERROR;
-    }
-
-    //
-    // Verify the response data buffer passed in is big enough.
-    //
-    if ((ResponseDataSize != NULL) && ((DataSize - IPMI_RESPONSE_HEADER_SIZE) > *ResponseDataSize)) {
+    RequiredResponseSize = DataSize - IPMI_RESPONSE_HEADER_SIZE + 1;
+    if ((ResponseDataSize != NULL) && (RequiredResponseSize > *ResponseDataSize)) {
       //
       // Verify the response data matched with the cmd sent.
       //
@@ -298,42 +292,26 @@ IpmiSendCommandInternal (
         }
       }
 
-      //
-      // return the required size. Total size - header size  + 1 byte for
-      // completion code.
-      //
-
-      *ResponseDataSize = DataSize - IPMI_RESPONSE_HEADER_SIZE + 1;
+      *ResponseDataSize = RequiredResponseSize;
       return EFI_BUFFER_TOO_SMALL;
     }
 
-    break;
-  }
-
-  if ((ResponseData != NULL) && (ResponseDataSize != NULL)) {
-    //
-    // Copy data over to the response data buffer.
-    //
-    *ResponseDataSize = DataSize - IPMI_RESPONSE_HEADER_SIZE;
-    CopyMem (
-      ResponseData,
-      IpmiResponse->ResponseData,
-      *ResponseDataSize
-      );
-
-    //
-    // Add completion code in response data to meet the requirement of IPMI spec 2.0
-    //
-    *ResponseDataSize += 1;   // Add one byte for Completion Code
-    for (Index = 1; Index < *ResponseDataSize; Index++) {
-      ResponseData[*ResponseDataSize - Index] = ResponseData[*ResponseDataSize - (Index + 1)];
+    if ((ResponseData != NULL) && (ResponseDataSize != NULL)) {
+      ResponseData[0] = IpmiResponse->CompletionCode;
+      CopyMem (
+        ResponseData + 1,
+        IpmiResponse->ResponseData,
+        RequiredResponseSize - 1
+        );
+      *ResponseDataSize = RequiredResponseSize;
     }
 
-    ResponseData[0] = IpmiResponse->CompletionCode;
+    IpmiInstance->BmcStatus = BMC_OK;
+    return EFI_SUCCESS;
   }
 
-  IpmiInstance->BmcStatus = BMC_OK;
-  return EFI_SUCCESS;
+  DEBUG ((DEBUG_ERROR, "[IPMI] Generic - No command attempts configured\n"));
+  return EFI_DEVICE_ERROR;
 }
 
 /**

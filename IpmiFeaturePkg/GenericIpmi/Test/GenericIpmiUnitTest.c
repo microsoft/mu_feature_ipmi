@@ -203,13 +203,13 @@ TestIpmiBufferTooSmall (
   UT_ASSERT_STATUS_EQUAL (Status, EFI_INVALID_PARAMETER);
 
   //
-  // Test an inadequate buffer size.
+  // Test a buffer capacity that fits the payload but not the completion code.
+  // Keep the full backing buffer to verify that no bytes are written on error.
   //
 
   ZeroMem (&ZeroResponse, sizeof (ZeroResponse));
   ZeroMem (&Response, sizeof (Response));
-  DataSize = 4;
-  UT_ASSERT_TRUE (DataSize < sizeof (IPMI_GET_DEVICE_ID_RESPONSE))
+  DataSize = sizeof (Response) - sizeof (Response.CompletionCode);
 
   Status = mIpmiInstance.IpmiTransport.IpmiSubmitCommand (
                                          &mIpmiInstance.IpmiTransport,
